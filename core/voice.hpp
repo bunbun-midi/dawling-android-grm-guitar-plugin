@@ -112,6 +112,7 @@ namespace grmg
 			count_ = 0;
 			over_ = 0;
 			t_ = 0;
+			bend_ = 1.0;
 			fade_ = 1.0;
 			fade_step_ = 0.0;
 			const models::Place &pl = p.place;
@@ -311,6 +312,38 @@ namespace grmg
 
 		bool touched() const { return hand_to_ > 0.0; }
 
+		// live: the string bent (or its tension changed by a whammy): every mode's frequency times `ratio` from the
+		// one it was struck at (1: as struck). The modes turn on at their new speed from where they are, so a bend
+		// glides as the host moves it. A mode bent past the Nyquist frequency is silenced (it would fold back).
+		void set_bend(double ratio)
+		{
+			ratio = std::max(1.0 / 64.0, std::min(64.0, ratio));
+			if (ratio == bend_)
+				return;
+			const double nyquist = 0.97 * PI * sr_;
+			for (int k = 0; k < count_; ++k)
+			{
+				const size_t m = (size_t)k;
+				const double w = rate_[m].imag() * (1.0 + glide_);
+				const double th = w * (ratio - bend_) / sr_;
+				step_[m] = cmul(step_[m], cplx(std::cos(th), std::sin(th)));
+				if (w * ratio > nyquist)
+					z_[m] = cplx(0.0, 0.0);
+			}
+			bend_ = ratio;
+		}
+		double bend() const { return bend_; }
+		// mode n's frequency now (Hz), in the plane across the top: as it rings (the body, a hand on it), its
+		// tension's glide, the bend
+		double mode_hz(int n) const
+		{
+			for (int k = 0; k < count_; ++k)
+				if (n_[(size_t)k] == n && plane_[(size_t)k] == 0)
+					return rate_[(size_t)k].imag() * (1.0 + glide_) * bend_ / (2 * PI);
+			const auto &pl = what.place;
+			return n * pl.f1 * std::sqrt(1.0 + pl.B * n * n) * (1.0 + glide_) * bend_;
+		}
+
 		// a new note on the same string: the old one stops in `seconds` (struck again, the string forgets it)
 		void fade_out(double seconds = 0.015)
 		{
@@ -427,7 +460,7 @@ namespace grmg
 				const double sg = free_sg_[m] + hand_ * hand_sigma_[m] + extra_[m];
 				const double wd = sg < w ? std::sqrt(w * w - sg * sg) : 1e-3; // past critical: it only creeps to rest
 				rate_[m] = cplx(-sg, wd);
-				step_[m] = std::exp(cplx(-sg, wd * (1.0 + glide_)) / sr_);
+				step_[m] = std::exp(cplx(-sg, wd * (1.0 + glide_) * bend_) / sr_);
 				for (int c = 0; c < coils_; ++c)
 					coil_vel_[(size_t)c][m] = rate_[m] * coil_disp_[(size_t)c][m];
 				fret_rate_[m] = rate_[m] * at_fret_[m];
@@ -454,6 +487,7 @@ namespace grmg
 		double scrape_ = 0.0, scrape_lp_ = 0.0, scrape_coef_ = 0.0;
 		// the tension: T change per squared newton of the modes, its average, the retuning it gives, its pull
 		double tension_k_ = 0.0, tension_avg_ = 0.0, tension_coef_ = 0.0, glide_gain_ = 0.0, glide_ = 0.0;
+		double bend_ = 1.0; // a live bend: every mode's frequency times this (set_bend)
 		double pull_gain_ = 0.0, pull_hp_ = 0.0, pull_last_ = 0.0, pull_coef_ = 0.0;
 		int retune_count_ = 0;
 		std::uint32_t rng_ = 0x9E3779B9u;
@@ -684,7 +718,7 @@ namespace grmg
 					const double change = glide - glide_;
 					for (int m = 0; m < count_; ++m)
 					{
-						const double th = rate_[(size_t)m].imag() * change / sr_, q = 0.25 * th * th, inv = 1.0 / (1.0 + q);
+						const double th = rate_[(size_t)m].imag() * bend_ * change / sr_, q = 0.25 * th * th, inv = 1.0 / (1.0 + q);
 						step_[(size_t)m] = cmul(step_[(size_t)m], cplx((1.0 - q) * inv, th * inv));
 					}
 					glide_ = glide;

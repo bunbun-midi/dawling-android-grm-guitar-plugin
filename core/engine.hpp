@@ -102,6 +102,8 @@ namespace grmg
 			pickup_gain_ = {0.0f, 0.0f, 0.0f};
 			pickup_target_gain_ = {0.0f, 0.0f, 0.0f};
 			sym_set_ = false;
+			for (auto &e : ebow_)
+				e = Ebow();
 
 			amp_proc_.prepare(sample_rate);
 
@@ -234,6 +236,8 @@ namespace grmg
 
 		void all_off()
 		{
+			for (auto &e : ebow_)
+				e = Ebow();
 			for (auto &v : voices_)
 			{
 				v.active = false;
@@ -279,6 +283,127 @@ namespace grmg
 			p.palm = (live_palm && m.palm_ready) ? m.palm[(size_t)i][(size_t)fret].get() : nullptr;
 			start(p);
 		}
+
+		// ---- live playing beyond the roll (the DAWLing plugin): any pitch on any string, bends, an e-bow ----
+
+		// where string i sounds `pitch` (a MIDI note, fractional for a bend): the fret nearest to it, then the
+		// string as it is there, made to sound exactly that pitch. Within the frets that is the fret itself;
+		// past the last one the string is shorter (a fret beyond the neck), below the open string it is heavier
+		// (as a bass string is wound): a string can then play any MIDI note. `level` is what the pluck's gain is scaled by so
+		// the note is about as loud as a note on the neck.
+		models::Place place_for(int i, double pitch, int &fret, double &level) const
+		{
+			const Model &m = *model_;
+			const double open = m.open_midi(i);
+			fret = std::max(0, std::min(NUM_FRETS - 1, (int)std::lround(pitch - open)));
+			models::Place pl = m.place[(size_t)i][(size_t)fret];
+			const double r = std::pow(2.0, (pitch - open - fret) / 12.0);
+			level = 1.0;
+			const double B0 = pl.B;
+			if (r > 1.0 + 1e-9)
+			{ // shorter: its length over r, its stiffness felt r^2 more (the force on the bridge grows as it shrinks)
+				pl.Leff /= r;
+				pl.B *= r * r;
+			}
+			else if (r < 1.0 - 1e-9)
+			{ // heavier (a bass string's winding): the same tension, the waves r slower, its impedance 1 / r
+				pl.c *= r;
+				pl.Zs /= r;
+			}
+			// its fundamental exactly r times the fret's (the stiffness raises it: f1 sqrt(1 + B))
+			pl.f1 *= r * std::sqrt((1.0 + B0) / (1.0 + pl.B));
+			return pl;
+		}
+
+		// live: string i struck to sound `pitch` (any MIDI note: see place_for), then held by MIDI note `midi` on
+		// `channel` (note_off releases it)
+		void pluck_pitch(int i, double pitch, double velocity, int midi = -1, int channel = 0)
+		{
+			if (!model_ || i < 0 || i >= NUM_STRINGS)
+				return;
+			const Model &m = *model_;
+			int fret = 0;
+			double level = 1.0;
+			models::Pluck p;
+			p.string = i;
+			p.place = place_for(i, pitch, fret, level);
+			p.fret = fret;
+			p.gain = level * m.y0[(size_t)i][(size_t)fret] / Y_REF * std::pow(std::max(velocity, 0.0) / 0.8, live_velocity_curve);
+			p.tau = m.tau[(size_t)i][(size_t)fret];
+			p.pluck = m.s.pluck;
+			p.kind = models::Kind::strike;
+			p.pick = m.s.pick;
+			p.palm = (live_palm && m.palm_ready) ? m.palm[(size_t)i][(size_t)fret].get() : nullptr;
+			start(p);
+			auto &voice = voices_[(size_t)i];
+			voice.note = midi;
+			voice.note_channel = channel;
+		}
+
+		// live: a finger landing on string i at another fret (up the neck) or leaving it for a lower one: what
+		// rings goes on at the new length, with no new attack (a hammer-on, a pull-off, each fret of a slide).
+		// `tap` scales the noise of the finger (0: silent, 1: as the roll's finger noises). The string is then
+		// held by MIDI note `midi` on `channel` (note_off releases it), or by what held it before (midi < 0).
+		void fret_string(int i, int fret, int midi = -1, int channel = 0, double tap = 0.0)
+		{
+			if (!model_ || i < 0 || i >= NUM_STRINGS || fret < 0 || fret >= NUM_FRETS)
+				return;
+			land_pitch(i, model_->open_midi(i) + fret, midi, channel, tap);
+		}
+		// the same to any pitch (see place_for)
+		void land_pitch(int i, double pitch, int midi = -1, int channel = 0, double tap = 0.0)
+		{
+			if (!model_ || i < 0 || i >= NUM_STRINGS)
+				return;
+			const Model &m = *model_;
+			auto &v = voices_[(size_t)i];
+			int fret = 0;
+			double level = 1.0;
+			const models::Place place = place_for(i, pitch, fret, level);
+			const int held = std::max(0, std::min(NUM_FRETS - 1, shown_fret[(size_t)i].load()));
+			const bool up = v.active ? place.f1 > v.what.place.f1 : fret > held;
+			const models::Action &a = m.action[(size_t)(up ? fret : held)];
+			models::Pluck p;
+			p.string = i;
+			p.fret = fret;
+			p.place = place;
+			p.gain = std::max(0.0, tap) * (up ? LAND_SHARE : 1.0) * a.h / Y_REF;
+			p.tau = up ? TAU_LAND : TAU_LIFT;
+			p.pluck = up ? 0.03 : std::max(a.xf / m.string(i).L, 0.02);
+			p.kind = up ? models::Kind::land : models::Kind::lift;
+			p.pick = m.s.pick;
+			p.palm = (live_palm && m.palm_ready) ? m.palm[(size_t)i][(size_t)fret].get() : nullptr;
+			const int note = v.note, note_channel = v.note_channel;
+			start(p);
+			v.note = midi >= 0 ? midi : note;
+			v.note_channel = midi >= 0 ? channel : note_channel;
+		}
+
+		// live: string i bent `semis` semitones from the pitch it was struck (or last fretted) at: every mode
+		// glides there (a bend, a vibrato, MPE's pitch bend of a note)
+		void bend_string(int i, double semis)
+		{
+			if (i < 0 || i >= NUM_STRINGS)
+				return;
+			voices_[(size_t)i].set_bend(std::pow(2.0, semis / 12.0));
+		}
+		bool string_rings(int i) const { return i >= 0 && i < NUM_STRINGS && voices_[(size_t)i].active; }
+
+		// live: an e-bow over string i. A coil drives the string with a force at its fundamental (harmonic 2 or
+		// more: that mode instead) that keeps it ringing as long as it is held, its strength rising over
+		// `attack_s` to `amount` (0..1: how loud the string is held at; 0 lifts it, the string then rings on).
+		// Like the real one it holds the string at a level (its pickup listens to the string and drives less as
+		// it swings wider).
+		void ebow_string(int i, double amount, int harmonic = 1, double attack_s = 0.3)
+		{
+			if (i < 0 || i >= NUM_STRINGS)
+				return;
+			auto &e = ebow_[(size_t)i];
+			e.target = std::max(0.0, std::min(1.0, amount));
+			e.harmonic = std::max(1, std::min(8, harmonic));
+			e.attack = std::max(0.005, attack_s);
+		}
+		bool ebow_on(int i) const { return i >= 0 && i < NUM_STRINGS && (ebow_[(size_t)i].target > 0 || ebow_[(size_t)i].env > 1e-6); }
 
 		void render(float *out, int samples, const models::Transport &tr, float *pickup = nullptr)
 		{
@@ -366,6 +491,55 @@ namespace grmg
 			single_filter_.z1 = single_filter_.z2 = 0;
 			for (auto &f : pickup_filter_)
 				f.z1 = f.z2 = 0;
+		}
+
+		// the e-bows (one per string): its strength now and asked, the drive's phase, its pickup's level
+		struct Ebow
+		{
+			double target = 0.0, env = 0.0, attack = 0.3, phase = 0.0, gain = 1.0, heard = 0.0;
+			int harmonic = 1;
+		};
+		std::array<Ebow, NUM_STRINGS> ebow_{};
+		std::array<std::vector<double>, NUM_STRINGS> ebow_force_{};
+		static constexpr double EBOW_RELEASE_S = 0.06;
+		static constexpr double EBOW_DRIVE = 0.25;	  // the coil's force at full strength (newtons, before its gain)
+		static constexpr double EBOW_HOLD_N = 1.2;	  // the string's force on the bridge it holds at full strength
+
+		// the e-bow's force on string i for n samples (added to what the acoustic feedback gives: fb, may be
+		// null); null when it is off
+		const double *ebow_drive(int i, int n, const double *fb)
+		{
+			auto &e = ebow_[(size_t)i];
+			const auto &v = voices_[(size_t)i];
+			if (e.target <= 0.0 && e.env <= 1e-6)
+			{
+				e.env = 0.0;
+				return fb;
+			}
+			if (!v.active)
+			{ // (nothing to drive: the plugin strikes the string softly first)
+				e.env = 0.0;
+				return fb;
+			}
+			auto &buf = ebow_force_[(size_t)i];
+			if ((int)buf.size() < n)
+				buf.assign((size_t)std::max(n, BLOCK), 0.0);
+			const double hz = v.mode_hz(e.harmonic);
+			const double dphi = 2 * PI * std::min(hz, 0.45 * sr_) / sr_;
+			const double up = 1.0 - std::exp(-1.0 / (e.attack * sr_)), down = 1.0 - std::exp(-1.0 / (EBOW_RELEASE_S * sr_));
+			// its pickup: the string's level against the one it holds at, the gain eased towards what keeps it there
+			const double aim = EBOW_HOLD_N * e.target;
+			const double want = aim > 0 ? std::max(0.0, std::min(1.0, 1.5 * (1.0 - e.heard / aim))) : 0.0;
+			e.gain += (want - e.gain) * std::min(1.0, n / (0.01 * sr_));
+			for (int t = 0; t < n; ++t)
+			{
+				e.env += (e.target - e.env) * (e.target > e.env ? up : down);
+				buf[(size_t)t] = (fb ? fb[t] : 0.0) + EBOW_DRIVE * e.env * e.gain * std::sin(e.phase);
+				e.phase += dphi;
+				if (e.phase > 2 * PI)
+					e.phase -= 2 * PI;
+			}
+			return buf.data();
 		}
 
 		static constexpr double CARRY_BEATS = 16.0;
@@ -585,7 +759,7 @@ namespace grmg
 				for (int t = 0; t < n; ++t)
 					f[(size_t)t] = 0.0;
 
-				voices_[(size_t)i].render(f.data(), n, heard, fb_ptr);
+				voices_[(size_t)i].render(f.data(), n, heard, ebow_drive(i, n, fb_ptr));
 				fading_[(size_t)i].render(f.data(), n, heard, fb_ptr);
 			}
 
@@ -609,6 +783,8 @@ namespace grmg
 					total_[(size_t)t] += f[(size_t)t];
 					level[i] = std::max(level[i], (float)std::abs(f[(size_t)t]));
 				}
+				auto &e = ebow_[(size_t)i];
+				e.heard += (level[i] - e.heard) * std::min(1.0, n / (0.02 * sr_));
 			}
 			for (int t = 0; t < n; ++t)
 				mix_[(size_t)t] = total_[(size_t)t];

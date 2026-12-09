@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A DAWLing plugin app: the service DAWLing binds (its meta-data say what it is: gradle.properties)
+     and the one screen it shows when opened. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application
+        android:allowBackup="true"
+        android:icon="@android:drawable/ic_media_play"
+        android:label="${pluginName}"
+        android:hasCode="true">
+
+        <service
+            android:name="com.dawling.plugin.DawlingPluginService"
+            android:exported="true"
+            android:process=":plugin">
+            <intent-filter>
+                <action android:name="com.dawling.plugin.INSTRUMENT" />
+            </intent-filter>
+            <meta-data android:name="com.dawling.plugin.id" android:value="${pluginId}" />
+            <meta-data android:name="com.dawling.plugin.name" android:value="${pluginName}" />
+            <meta-data android:name="com.dawling.plugin.vendor" android:value="${pluginVendor}" />
+            <meta-data android:name="com.dawling.plugin.license" android:value="${pluginLicense}" />
+            <meta-data android:name="com.dawling.plugin.source" android:value="${pluginSource}" />
+            <meta-data android:name="com.dawling.plugin.about" android:value="${pluginAbout}" />
+            <meta-data android:name="com.dawling.plugin.library" android:value="dawlingplugin" />
+        </service>
+
+        <activity
+            android:name="com.dawling.plugin.PluginInfoActivity"
+            android:exported="true"
+            android:label="${pluginName}">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

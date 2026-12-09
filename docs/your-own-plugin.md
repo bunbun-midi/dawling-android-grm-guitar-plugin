@@ -1,6 +1,6 @@
 # Your own plugin with cppgrm
 
-GRM Guitar is one instrument built on [cppgrm](https://github.com/innermost47/cppgrm). The same recipe works for
+GRM Guitar is one instrument built on [cppgrm]. The same recipe works for
 any physical model (a drum, a bowed string, a room, an amplifier, a vocal tract) and for things that are not sound
 at all. This page gives the recipe; the guitar's code is the worked example.
 

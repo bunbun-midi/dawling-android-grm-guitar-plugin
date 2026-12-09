@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "theme": {
+    "bg": "#0D0D0E", "panel": "#1C1C1E", "control": "#28282B", "border": "#3A3A3E",
+    "text": "#E8E6E1", "dim": "#9A9A9E", "accent": "#D96850", "accent2": "#4DA3B3",
+    "button": "#28282B", "buttonOn": "#4DA3B3"
+  },
+  "knob": {"image": "knob", "frames": 64},
+  "toggle": {"image": "toggle", "frames": 2},
+  "values": ["level"],
+  "pages": ["Strings", "Attack", "Play", "Body", "Sensor", "Amp", "Channels", "Room", "Feel"],
+  "layouts": [
+    {
+      "name": "wide",
+      "size": [380, 230],
+      "background": "bg_wide",
+      "widgets": [
+        {"type": "tabs", "rect": [6, 34, 86, 190], "vertical": 1, "size": 8.5, "image": {"image": "tab", "frames": 2, "slice": [12, 12, 12, 12]}},
+        {"type": "custom", "id": 1, "rect": [102, 6, 272, 62]},
+        {"type": "presets", "rect": [102, 74, 170, 16], "size": 8},
+        {"type": "label", "rect": [276, 74, 24, 16], "text": "OUT", "size": 6.5, "color": "#9A9A9E"},
+        {"type": "meter", "rect": [302, 79, 72, 6], "value": "level", "min": 0, "max": 1, "color": "#D96850"},
+        {"type": "params", "rect": [104, 98, 270, 126], "page": "Strings", "groups": ["Strings"]},
+        {"type": "params", "rect": [104, 98, 270, 126], "page": "Attack", "groups": ["Attack", "Palm"]},
+        {"type": "params", "rect": [104, 98, 270, 126], "page": "Play", "groups": ["Play"]},
+        {"type": "params", "rect": [104, 98, 270, 126], "page": "Body", "groups": ["Body"]},
+        {"type": "params", "rect": [104, 98, 270, 126], "page": "Sensor", "groups": ["Pickup"]},
+        {"type": "params", "rect": [104, 98, 270, 126], "page": "Amp", "groups": ["Amp"]},
+        {"type": "params", "rect": [104, 98, 270, 126], "page": "Channels", "groups": ["Clean", "Lead"]},
+        {"type": "params", "rect": [104, 98, 270, 126], "page": "Room", "groups": ["Room", "Output"]},
+        {"type": "params", "rect": [104, 98, 270, 126], "page": "Feel", "groups": ["Feel"]}
+      ]
+    },
+    {
+      "name": "tall",
+      "size": [350, 260],
+      "background": "bg_tall",
+      "widgets": [
+        {"type": "presets", "rect": [150, 4, 128, 17], "size": 8},
+        {"type": "label", "rect": [282, 4, 20, 17], "text": "OUT", "size": 6.5, "color": "#9A9A9E"},
+        {"type": "meter", "rect": [304, 10, 42, 6], "value": "level", "min": 0, "max": 1, "color": "#D96850"},
+        {"type": "custom", "id": 1, "rect": [4, 28, 342, 64]},
+        {"type": "tabs", "rect": [5, 100, 77, 156], "vertical": 1, "size": 8, "image": {"image": "tab", "frames": 2, "slice": [12, 12, 12, 12]}},
+        {"type": "params", "rect": [91, 100, 255, 155], "page": "Strings", "groups": ["Strings"]},
+        {"type": "params", "rect": [91, 100, 255, 155], "page": "Attack", "groups": ["Attack", "Palm"]},
+        {"type": "params", "rect": [91, 100, 255, 155], "page": "Play", "groups": ["Play"]},
+        {"type": "params", "rect": [91, 100, 255, 155], "page": "Body", "groups": ["Body"]},
+        {"type": "params", "rect": [91, 100, 255, 155], "page": "Sensor", "groups": ["Pickup"]},
+        {"type": "params", "rect": [91, 100, 255, 155], "page": "Amp", "groups": ["Amp"]},
+        {"type": "params", "rect": [91, 100, 255, 155], "page": "Channels", "groups": ["Clean", "Lead"]},
+        {"type": "params", "rect": [91, 100, 255, 155], "page": "Room", "groups": ["Room", "Output"]},
+        {"type": "params", "rect": [91, 100, 255, 155], "page": "Feel", "groups": ["Feel"]}
+      ]
+    }
+  ]
+}

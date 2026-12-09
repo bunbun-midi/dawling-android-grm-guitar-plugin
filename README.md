@@ -11,25 +11,21 @@ Curious how it works, want to add a feature, or build your own instrument on the
 
 ## Featured on
 
-- [Bedroom Producers Blog](https://bedroomproducersblog.com/2026/11/24/innermost47-grm-guitar/)
-- [SoundShockAudio](https://soundshockaudio.com/grm-guitar/)
-- [project of napskint](https://projectofnapskint.com/grm-guitar/) (in Japanese)
-
 Thank you to all three for taking the time to try it and write about it.
 
 ![GRM Guitar playing its demo song](docs/screenshot.png)
 
 ## Tracks composed with GRM Guitar
 
-- [A New Path To Trace](https://anthony-charretier.fr/post.php?slug=a-new-path-to-trace)
-- [Trembling Hands](https://anthony-charretier.fr/post.php?slug=trembling-hands)
-- [His Own Story](https://anthony-charretier.fr/post.php?slug=his-own-story)
-
 ## Videos demos
 
 [![Watch the GRM Guitar demo on YouTube](https://img.youtube.com/vi/PHgxrdl3X0Q/maxresdefault.jpg)](https://www.youtube.com/watch?v=PHgxrdl3X0Q)  
 
 [![!With feedback larsen](https://img.youtube.com/vi/dbz1AT30W6M/maxresdefault.jpg)](https://www.youtube.com/watch?v=dbz1AT30W6M)
+
+## In DAWLing
+
+The engine also plays as a DAWLing plugin (DAWLing Phone on Android, and DAWLing's desktop build): notes from DAWLing's guitar keep their strings, frets and tuning. See [dawling/README.md](dawling/README.md).
 
 ## The GRM family
 
